@@ -20,14 +20,11 @@ if (string.IsNullOrEmpty(serial))
 
 var libraryPath = app.Configuration["LibraryPath"];
 EdiFabricX12.Load(string.IsNullOrWhiteSpace(libraryPath) ? null : libraryPath);
-EdiFabricX12.SetSerial(serial);
 
+//  Local models in map/map.json, if there are any, then the license and model map of the configured serial.
 var localModels = app.Services.GetRequiredService<ILocalModelsService>();
-var mapPath = Path.Combine(app.Environment.ContentRootPath, "map", "map.json");
-if (File.Exists(mapPath))
-    localModels.Load(serial, mapPath);
-else
-    localModels.LoadOnline(serial);
+localModels.Init(Path.Combine(app.Environment.ContentRootPath, "map", "map.json"));
+SerialGate.Init(localModels, serial);
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
