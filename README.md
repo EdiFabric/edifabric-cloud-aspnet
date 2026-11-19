@@ -3,7 +3,7 @@
 ## 1. Overview
 This example hosts [ediFabric Native](https://www.edifabric.com/edifabric-native.html) behind an ASP .NET Core API. It translates X12 EDI to JSON and back, validates transaction sets, and generates acknowledgments using the C# bindings from [edifabric-csharp-bindings](https://github.com/EdiFabric/edifabric-csharp-bindings).
 
-The native library is a self-contained shared library. No `EdiFabric.Api` NuGet package (aka EdiNation InHouse) is required on the target machine beyond this ASP .NET host.
+The native library is a self-contained shared library. No `EdiFabric.Api` NuGet package, .NET EDI runtime, or JVM is required on the target machine beyond this ASP .NET host.
 
 ## 2. Requirements
 - [Visual Studio](https://visualstudio.microsoft.com/vs/) or the .NET 10 SDK.
@@ -16,37 +16,63 @@ The native library is a self-contained shared library. No `EdiFabric.Api` NuGet 
 | Linux | `edifabric-x12-tools.so` |
 | macOS | `edifabric-x12-tools.dylib` |
 
-[Download **ediFabric Native** Library](https://support.edifabric.com/hc/en-us/articles/37289848931869-Download)
+[Download **ediFabric Native** 1.2.0 or later](https://www.edifabric.com/docs/edifabric-native/download.html)
 
 Put the library in the repository root or in `EdiFabric.Api.ASPNET`, or set `LibraryPath` in `appsettings.json` / `EDIFABRIC_X12_LIB`. The project copies it next to the executable on build when it is found in those folders.
 
-- X12 test file(s). If you don't have a test file, use one of ours - [X12 HIPAA](https://support.edifabric.com/hc/en-us/sections/360001487352-X12-HIPAA-Files-Templates), [X12](https://support.edifabric.com/hc/en-us/sections/360005274077-X12-Files-Templates).
+- X12 test file(s). `samples/837p.txt` and the Postman collection in `samples` are ready to use. For more, use ours - [X12 HIPAA](https://support.edifabric.com/hc/en-us/sections/360001487352-X12-HIPAA-Files-Templates), [X12](https://support.edifabric.com/hc/en-us/sections/360005274077-X12-Files-Templates).
 
 ## 3. License
-Set `ApiKey` in `appsettings.json` to your serial. The free-plan serial is:
+Set `ApiKey` in `appsettings.json` to your serial. Requests can also send their own serial in the `Ocp-Apim-Subscription-Key` header, as with ediFabric Cloud. The demo serial below works without an account, so you can try the API straight away. It has a small daily quota: when it's used up, the API answers 403 until the next day. For your own serial, [sign up free](https://www.edifabric.com/account.html) for the Community plan or [choose a plan](https://www.edifabric.com/pricing.html).
 
 ```
 bd96a836feca45cb91c86ee65d281f52
 ```
 
-The free plan authorizes with `set_serial` only. Tokens (`TokenFileCache`) are available for the Enterprise license.
+The API licenses ediFabric Native with `ensure_token`, which keeps a token for each serial and refreshes it before it expires, so it needs ediFabric Native 1.2.0 or later. Serials without tokens, such as the demo serial and Community, are checked online on every operation.
+
+ediFabric Native keeps one license and one model map per process, so `SerialGate` runs each request under its own serial and model map: requests for the same serial run in parallel, and a request for another serial waits for them, switches, and runs on its own. With `map/map.json`, its local models are used for every serial.
+
+| Status | Meaning |
+| --- | --- |
+| 401 | The serial is missing or incorrect. |
+| 403 | The daily quota is used up, or the plan doesn't cover this release or more machines. |
+| 429 | Too many requests. |
+| 503 | The license server can't be reached. |
+
+### Before you expose the API
+The API has no authentication, so you can try it locally. Before you expose it, add authentication, for example an API key or JWT bearer tokens, or put it behind an API gateway, so that only your callers can use your serial.
 
 ## 4. Setup
 Rebuild the solution. If there are any build errors, contact us at https://support.edifabric.com/hc/en-us/requests/new for assistance.
 
-The C# bindings live in `EdiFabric.Api.ASPNET/Native` (`NativeMethods.cs` and `EdiFabricX12.cs`), copied from the [edifabric-csharp-bindings](https://github.com/EdiFabric/edifabric-csharp-bindings) repository.
+The C# bindings live in `EdiFabric.Api.ASPNET/Native` (`NativeMethods.cs` and `EdiFabricX12.cs`), based on the [edifabric-csharp-bindings](https://github.com/EdiFabric/edifabric-csharp-bindings) repository, with `ParseUtf8` and `BuildUtf8`, which work on UTF-8 bytes without converting to strings.
 
 By default the API uses the online spec service (`SetMap` with `"default": "<serial>"`). To use local JSON models instead, place a `map/map.json` next to the web project (see the bindings README for the map format).
 
 ## 5. Getting started
 Run the project and open Swagger at `/swagger`. POST X12 EDI to:
 
-| Endpoint | Native call | Input | Output
-| --- | --- | --- | --- |
-| `POST /x12/read` | `EdiFabricX12.Parse` (JSON only) | X12 | JSON |
-| `POST /x12/write` | `EdiFabricX12.Build` | JSON (the output from /read) | X12 |
-| `POST /x12/validate` | `EdiFabricX12.Parse` (JSON + validation report) | JSON (the output from /read) or X12 | JSON |
-| `POST /x12/ack` | `EdiFabricX12.Parse` (JSON + validation + 999/997/TA1) | JSON (the output from /read) or X12 | JSON |
+| Endpoint | Native call |
+| --- | --- |
+| `POST /x12/read` | `EdiFabricX12.Parse` (JSON only) |
+| `POST /x12/write` | `EdiFabricX12.Build` |
+| `POST /x12/validate` | `EdiFabricX12.Parse` (JSON + validation report) |
+| `POST /x12/ack` | `EdiFabricX12.Parse` (JSON + validation + 999/997/TA1) |
+| `POST /x12/parse` | `EdiFabricX12.ParseUtf8` (JSON, + validation report in mode 2, + 999/997/TA1 in mode 3) |
+| `POST /x12/build` | `EdiFabricX12.BuildUtf8` |
+
+`read`, `write`, `validate` and `ack` are the [ediFabric Cloud v2](https://www.edifabric.com/docs/edifabric-cloud/x12-operations.html) X12 operations, and `parse` and `build` are the v3 ones. Send a serial in the `Ocp-Apim-Subscription-Key` header, or leave it out to use the configured one.
+
+### ediFabric Cloud v3: parse and build
+
+- **Parse:** send the X12 file with `Content-Type: application/octet-stream`, up to 5 MB. `mode` is `1` (JSON), `2` (JSON and the validation report) or `3` (also the acknowledgment), as the number or the name. `charSet` is the file's encoding, and `config` holds the validation and acknowledgment options as URL-escaped JSON, for example `{"validate":{"snip_level":4},"ack":{"gen997":true}}`. In modes 2 and 3 the response is two JSON documents back to back: split it at the byte offset in the `X-EdiFabric-Offset` header.
+- **Build:** send the JSON with `Content-Type: application/json`, up to 50 MB, and optionally `postfix`, for example `%0D%0A` for a new line after each segment. The segments are written as they are, so include `SE`, `GE` and `IEA` with the correct counts.
+- Another `Content-Type` returns 415, and a larger body returns 413. Unlike ediFabric Cloud, there is no `model` parameter: models come from `map/map.json` or the online spec library.
+
+```bash
+curl -X POST "https://localhost:<port>/x12/parse?mode=3" -H "Content-Type: application/octet-stream" -D headers.txt -o response.bin --data-binary @claim.837
+```
 
 ## 6. Warranty
 *The source code in these example projects is strictly for demonstrational purposes and is provided "AS IS" without warranty of any kind, whether expressed or implied, including but not limited to the implied warranties of merchantability and/or fitness for a particular purpose.*
@@ -58,4 +84,4 @@ Run the project and open Swagger at `/swagger`. POST X12 EDI to:
 [C# bindings](https://github.com/EdiFabric/edifabric-csharp-bindings)
 
 [Support](https://support.edifabric.com/hc/en-us/requests/new)
-### 2026 © EdiFabric
+### 2026 © EdiFabric1 
