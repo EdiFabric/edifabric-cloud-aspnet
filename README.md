@@ -84,4 +84,4 @@ curl -X POST "https://localhost:<port>/x12/parse?mode=3" -H "Content-Type: appli
 [C# bindings](https://github.com/EdiFabric/edifabric-csharp-bindings)
 
 [Support](https://support.edifabric.com/hc/en-us/requests/new)
-### 2026 © EdiFabric1 
+### 2026 © EdiFabric
