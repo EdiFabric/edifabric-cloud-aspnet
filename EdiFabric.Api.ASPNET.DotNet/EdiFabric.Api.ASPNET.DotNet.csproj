@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="10.2.3" />
+    <!-- ediFabric .NET: the parser, generator, validator and acknowledgments for every standard. -->
+    <PackageReference Include="EdiFabric" Version="11.2.0" />
+    <!-- Sample templates: X12 004010, HIPAA 5010, EDIFACT D96A, D03B and D13B, EANCOM D01B, HL7 2.6, NCPDP D0 and VDA.
+         Remove the ones you don't need, and put your own template class libraries in the templates folder. -->
+    <PackageReference Include="EdiFabric.Templates.X12" Version="3.0.1" />
+    <PackageReference Include="EdiFabric.Templates.Hipaa" Version="3.0.1" />
+    <PackageReference Include="EdiFabric.Templates.Edifact" Version="3.0.1" />
+    <PackageReference Include="EdiFabric.Templates.Hl7" Version="3.0.1" />
+    <PackageReference Include="EdiFabric.Templates.Ncpdp" Version="3.0.1" />
+    <PackageReference Include="EdiFabric.Templates.Vda" Version="3.0.1" />
+  </ItemGroup>
+
+  <!-- Your template class libraries: every .dll in the templates folder is loaded at startup. -->
+  <ItemGroup>
+    <None Include="templates\**\*.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
